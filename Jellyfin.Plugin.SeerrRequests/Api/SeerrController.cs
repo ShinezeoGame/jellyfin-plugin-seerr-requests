@@ -373,6 +373,13 @@ public class SeerrController : ControllerBase
                 return Ok(new { ok = false, message = CsrfMessage });
             }
 
+            // Seerr répond 400 (demande incomplète) : tout autre code veut dire que l'envoi a été bloqué en chemin
+            // (proxy, pare-feu, autre service sur cette adresse).
+            if (probe.StatusCode != StatusCodes.Status400BadRequest)
+            {
+                return Ok(new { ok = false, message = "Lecture OK, mais l'envoi vers Seerr est bloqué (" + WriteError(probe) + ")" });
+            }
+
             var status = await _seerr.SendAsync(HttpMethod.Get, "/status", null, null, cancellationToken, url, key).ConfigureAwait(false);
             return Ok(new { ok = true, version = Json.Str(status.Body, "version") });
         }
