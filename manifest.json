@@ -6,6 +6,7 @@
     "overview": "Demandes Seerr depuis Jellyfin",
     "owner": "ShinezeoGame",
     "category": "General",
+    "imageUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/images/seerr-requests.png",
     "versions": [
       {
         "version": "1.1.0.0",
