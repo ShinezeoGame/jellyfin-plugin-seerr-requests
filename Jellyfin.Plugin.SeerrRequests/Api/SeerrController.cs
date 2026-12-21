@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.SeerrRequests.Configuration;
 using Jellyfin.Plugin.SeerrRequests.Seerr;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Controller.Library;
@@ -406,19 +407,33 @@ public class SeerrController : ControllerBase
         try
         {
             var seerrUsers = await _seerr.GetUsersAsync(true, cancellationToken).ConfigureAwait(false);
-            var rows = _userManager.GetUsers()
+            var jellyfinUsers = _userManager.GetUsers()
                 .OrderBy(u => u.Username, StringComparer.CurrentCultureIgnoreCase)
-                .Select(u =>
+                .Select(u => (Id: u.Id.ToString("N", CultureInfo.InvariantCulture), Name: u.Username))
+                .ToList();
+            var jellyfinIds = jellyfinUsers.Select(u => u.Id).ToHashSet();
+            var linked = jellyfinUsers.ToDictionary(u => u.Id, u => SeerrClient.Resolve(seerrUsers, u.Id));
+            var taken = linked.Values.Where(s => s is not null).Select(s => s!.Id).ToHashSet();
+
+            var rows = jellyfinUsers.Select(u =>
                 {
-                    var id = u.Id.ToString("N", CultureInfo.InvariantCulture);
-                    var s = seerrUsers.FirstOrDefault(x => x.JellyfinUserId == id);
+                    var s = linked[u.Id];
+
+                    // Compte Seerr existant au même nom mais rattaché à aucun utilisateur Jellyfin actuel
+                    // (ancienne installation, compte recréé…) : on propose de le lier plutôt que d'importer.
+                    var candidate = s is not null ? null : seerrUsers.FirstOrDefault(c =>
+                        !taken.Contains(c.Id)
+                        && (c.JellyfinUserId is null || !jellyfinIds.Contains(c.JellyfinUserId))
+                        && c.Names.Contains(u.Name.Trim().ToLowerInvariant()));
                     return new
                     {
-                        jellyfinId = id,
-                        name = u.Username,
+                        jellyfinId = u.Id,
+                        name = u.Name,
                         seerrName = s?.DisplayName,
                         movie = s is null ? null : Rights(s.Permissions, false, null),
-                        tv = s is null ? null : Rights(s.Permissions, true, null)
+                        tv = s is null ? null : Rights(s.Permissions, true, null),
+                        candidateId = candidate?.Id,
+                        candidateName = candidate?.DisplayName
                     };
                 })
                 .ToList();
@@ -428,6 +443,43 @@ public class SeerrController : ControllerBase
         {
             return Problem502(ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Lie un utilisateur Jellyfin à un compte Seerr existant (administrateurs).
+    /// </summary>
+    /// <param name="jellyfinUserId">Identifiant Jellyfin.</param>
+    /// <param name="seerrUserId">Identifiant du compte Seerr.</param>
+    /// <param name="cancellationToken">Jeton d'annulation.</param>
+    /// <returns>Résultat.</returns>
+    [HttpPost("Users/{jellyfinUserId}/Link/{seerrUserId:int}")]
+    [Authorize(Policy = Policies.RequiresElevation)]
+    public async Task<ActionResult> LinkUser([FromRoute] string jellyfinUserId, [FromRoute] int seerrUserId, CancellationToken cancellationToken)
+    {
+        var id = SeerrUser.NormalizeGuid(jellyfinUserId);
+        if (id is null || _userManager.GetUserById(Guid.Parse(id)) is null)
+        {
+            return BadRequest(new { message = "Utilisateur inconnu" });
+        }
+
+        try
+        {
+            var seerrUsers = await _seerr.GetUsersAsync(true, cancellationToken).ConfigureAwait(false);
+            if (!seerrUsers.Any(u => u.Id == seerrUserId))
+            {
+                return BadRequest(new { message = "Compte Seerr introuvable" });
+            }
+        }
+        catch (SeerrUnavailableException ex)
+        {
+            return Problem502(ex.Message);
+        }
+
+        var plugin = Plugin.Instance!;
+        plugin.Configuration.UserLinks.RemoveAll(l => SeerrUser.NormalizeGuid(l.JellyfinUserId) == id || l.SeerrUserId == seerrUserId);
+        plugin.Configuration.UserLinks.Add(new UserLink { JellyfinUserId = id, SeerrUserId = seerrUserId });
+        plugin.SaveConfiguration();
+        return Ok(new { ok = true });
     }
 
     /// <summary>
@@ -481,6 +533,11 @@ public class SeerrController : ControllerBase
         if (IsCsrfRejection(response))
         {
             return CsrfMessage;
+        }
+
+        if (response.Message.Contains("user.email", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Un compte Seerr porte déjà ce nom : utilise « Lier »";
         }
 
         return string.IsNullOrWhiteSpace(response.Message)

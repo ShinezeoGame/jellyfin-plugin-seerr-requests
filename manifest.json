@@ -6,8 +6,16 @@
     "overview": "Demandes Seerr depuis Jellyfin",
     "owner": "ShinezeoGame",
     "category": "General",
-    "imageUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/images/shinflix-requests.jpg",
+    "imageUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/images/shinflix-requests-2.jpg",
     "versions": [
+      {
+        "version": "1.3.0.0",
+        "changelog": "Bouton « Lier » pour relier un utilisateur Jellyfin à un compte Seerr existant (ancienne installation, compte recréé) ; vignette retravaillée.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/releases/seerr-requests_1.3.0.0.zip",
+        "checksum": "6b16ac765b2063842f4159fbb422b8a2",
+        "timestamp": "2026-12-21T18:30:00Z"
+      },
       {
         "version": "1.2.0.0",
         "changelog": "Nouveau nom : Shinflix Requests, avec sa vignette.",

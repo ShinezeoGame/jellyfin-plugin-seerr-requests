@@ -40,7 +40,8 @@ public sealed record SeerrResponse(int StatusCode, JsonNode? Body)
 /// <param name="DisplayName">Nom affiché.</param>
 /// <param name="JellyfinUserId">Identifiant Jellyfin lié (32 hex minuscules), ou null.</param>
 /// <param name="Permissions">Masque de permissions Seerr.</param>
-public sealed record SeerrUser(int Id, string DisplayName, string? JellyfinUserId, long Permissions)
+/// <param name="Names">Noms connus du compte (nom affiché, identifiant, nom Jellyfin, e-mail), en minuscules.</param>
+public sealed record SeerrUser(int Id, string DisplayName, string? JellyfinUserId, long Permissions, IReadOnlyList<string> Names)
 {
     /// <summary>
     /// Lit un utilisateur depuis le JSON Seerr.
@@ -51,11 +52,18 @@ public sealed record SeerrUser(int Id, string DisplayName, string? JellyfinUserI
     {
         var name = Json.Str(node, "displayName") ?? Json.Str(node, "username")
             ?? Json.Str(node, "jellyfinUsername") ?? Json.Str(node, "email") ?? "?";
+        var names = new[] { "displayName", "username", "jellyfinUsername", "email" }
+            .Select(k => Json.Str(node, k)?.Trim().ToLowerInvariant())
+            .Where(n => !string.IsNullOrEmpty(n))
+            .Select(n => n!)
+            .Distinct()
+            .ToList();
         return new SeerrUser(
             Json.Int(node, "id") ?? 0,
             name,
             NormalizeGuid(Json.Str(node, "jellyfinUserId")),
-            Json.Long(node, "permissions") ?? 0);
+            Json.Long(node, "permissions") ?? 0,
+            names);
     }
 
     /// <summary>
@@ -261,16 +269,32 @@ public sealed class SeerrClient
     public async Task<SeerrUser?> FindLinkedUserAsync(Guid jellyfinUserId, CancellationToken cancellationToken)
     {
         var key = jellyfinUserId.ToString("N", CultureInfo.InvariantCulture);
-        var user = (await GetUsersAsync(false, cancellationToken).ConfigureAwait(false))
-            .FirstOrDefault(u => u.JellyfinUserId == key);
+        var user = Resolve(await GetUsersAsync(false, cancellationToken).ConfigureAwait(false), key);
         if (user is not null)
         {
             return user;
         }
 
         // Le compte vient peut-être d'être importé dans Seerr.
-        return (await GetUsersAsync(true, cancellationToken).ConfigureAwait(false))
-            .FirstOrDefault(u => u.JellyfinUserId == key);
+        return Resolve(await GetUsersAsync(true, cancellationToken).ConfigureAwait(false), key);
+    }
+
+    /// <summary>
+    /// Compte Seerr d'un utilisateur Jellyfin : celui qui porte son identifiant, sinon celui lié à la main.
+    /// </summary>
+    /// <param name="users">Comptes Seerr.</param>
+    /// <param name="jellyfinKey">Identifiant Jellyfin (32 hex).</param>
+    /// <returns>Compte, ou null.</returns>
+    public static SeerrUser? Resolve(IReadOnlyList<SeerrUser> users, string jellyfinKey)
+    {
+        var byId = users.FirstOrDefault(u => u.JellyfinUserId == jellyfinKey);
+        if (byId is not null)
+        {
+            return byId;
+        }
+
+        var link = Config.UserLinks.FirstOrDefault(l => SeerrUser.NormalizeGuid(l.JellyfinUserId) == jellyfinKey);
+        return link is null ? null : users.FirstOrDefault(u => u.Id == link.SeerrUserId);
     }
 
     /// <summary>

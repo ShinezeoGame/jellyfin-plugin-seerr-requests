@@ -98,7 +98,9 @@
                         body.innerHTML = data.users.map(function (u) {
                             var seerr = u.seerrName
                                 ? esc(u.seerrName)
-                                : '<button is="emby-button" type="button" class="raised emby-button" data-import="' + esc(u.jellyfinId) + '"><span>Importer</span></button>';
+                                : u.candidateId
+                                    ? '<button is="emby-button" type="button" class="raised emby-button" data-link="' + esc(u.jellyfinId) + '" data-seerr="' + esc(u.candidateId) + '"><span>Lier à ' + esc(u.candidateName) + '</span></button>'
+                                    : '<button is="emby-button" type="button" class="raised emby-button" data-import="' + esc(u.jellyfinId) + '"><span>Importer</span></button>';
                             return '<tr><td>' + esc(u.name) + '</td><td>' + seerr + '</td><td>' + rights(u.movie) + '</td><td>' + rights(u.tv) + '</td></tr>';
                         }).join('');
                     }, function () {
@@ -107,12 +109,15 @@
                 }
 
                 page.querySelector('#SeerrUsersBody').addEventListener('click', function (e) {
-                    var button = e.target.closest('[data-import]');
+                    var button = e.target.closest('[data-import],[data-link]');
                     if (!button) return;
                     var msg = page.querySelector('#SeerrUsersMsg');
+                    var path = button.hasAttribute('data-link')
+                        ? 'Seerr/Users/' + button.getAttribute('data-link') + '/Link/' + button.getAttribute('data-seerr')
+                        : 'Seerr/Users/' + button.getAttribute('data-import') + '/Import';
                     button.disabled = true;
                     msg.textContent = '';
-                    call('POST', 'Seerr/Users/' + button.getAttribute('data-import') + '/Import').then(loadUsers, function (response) {
+                    call('POST', path).then(loadUsers, function (response) {
                         button.disabled = false;
                         errorText(response).then(function (text) {
                             msg.textContent = text;
