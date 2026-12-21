@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/images/seerr-requests.jpg",
     "versions": [
       {
+        "version": "1.1.1.0",
+        "changelog": "Messages d'erreur clairs (import, demandes) ; le bouton Tester signale une protection CSRF de Seerr qui bloque les écritures.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/releases/seerr-requests_1.1.1.0.zip",
+        "checksum": "b333ffc100961c54c9bc4ac40db1b263",
+        "timestamp": "2026-12-21T17:30:00Z"
+      },
+      {
         "version": "1.1.0.0",
         "changelog": "L'interface suit le thème actif de Jellyfin (couleurs, arrondis, effet verre d'Abyss).",
         "targetAbi": "12.0.0.0",

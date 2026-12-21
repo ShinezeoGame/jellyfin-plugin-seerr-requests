@@ -20,6 +20,8 @@
             #SeerrRequestsConfigPage .sr-cfg th { opacity: .7; font-weight: 600; }
             #SeerrRequestsConfigPage .sr-cfg td .emby-button { margin: 0; min-height: 2.6em; padding: 0 1.2em; }
             #SeerrRequestsConfigPage .sr-cfg .sr-dim { opacity: .55; }
+            #SeerrRequestsConfigPage .sr-cfg #SeerrUsersMsg { font-weight: 600; margin: 0 0 .8em; }
+            #SeerrRequestsConfigPage .sr-cfg #SeerrUsersMsg:empty { display: none; }
         </style>
         <div data-role="content">
             <div class="content-primary sr-cfg">
@@ -40,6 +42,7 @@
                 </form>
 
                 <h2>Utilisateurs</h2>
+                <div id="SeerrUsersMsg" class="sr-ko" role="status"></div>
                 <table>
                     <thead>
                         <tr><th>Jellyfin</th><th>Seerr</th><th>Films</th><th>Séries</th></tr>
@@ -66,6 +69,17 @@
                         request.contentType = 'application/json';
                     }
                     return ApiClient.ajax(request);
+                }
+
+                function errorText(response) {
+                    if (response && typeof response.json === 'function') {
+                        return response.json().then(function (data) {
+                            return (data && data.message) || 'Erreur';
+                        }, function () {
+                            return 'Erreur';
+                        });
+                    }
+                    return Promise.resolve('Seerr injoignable');
                 }
 
                 function rights(r) {
@@ -95,9 +109,14 @@
                 page.querySelector('#SeerrUsersBody').addEventListener('click', function (e) {
                     var button = e.target.closest('[data-import]');
                     if (!button) return;
+                    var msg = page.querySelector('#SeerrUsersMsg');
                     button.disabled = true;
-                    call('POST', 'Seerr/Users/' + button.getAttribute('data-import') + '/Import').then(loadUsers, function () {
+                    msg.textContent = '';
+                    call('POST', 'Seerr/Users/' + button.getAttribute('data-import') + '/Import').then(loadUsers, function (response) {
                         button.disabled = false;
+                        errorText(response).then(function (text) {
+                            msg.textContent = text;
+                        });
                     });
                 });
 

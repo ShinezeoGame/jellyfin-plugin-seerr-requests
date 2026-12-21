@@ -243,6 +243,8 @@ public class SeerrController : ControllerBase
             var message = response.Message;
             return response.StatusCode switch
             {
+                _ when IsCsrfRejection(response)
+                    => Problem502("Seerr en lecture seule"),
                 StatusCodes.Status403Forbidden when message.Contains("quota", StringComparison.OrdinalIgnoreCase)
                     => StatusCode(StatusCodes.Status403Forbidden, new { message = "Quota atteint" }),
                 StatusCodes.Status403Forbidden when message.Contains("blocklist", StringComparison.OrdinalIgnoreCase)
@@ -363,6 +365,14 @@ public class SeerrController : ControllerBase
                 return Ok(new { ok = false, message = "Ce n'est pas un serveur Seerr (code " + me.StatusCode + ")" });
             }
 
+            // Écriture d'essai sans effet : une demande vide est toujours refusée par Seerr,
+            // sauf si la protection CSRF bloque toute écriture avant même de la lire.
+            var probe = await _seerr.SendAsync(HttpMethod.Post, "/request", null, new { }, cancellationToken, url, key).ConfigureAwait(false);
+            if (IsCsrfRejection(probe))
+            {
+                return Ok(new { ok = false, message = CsrfMessage });
+            }
+
             var status = await _seerr.SendAsync(HttpMethod.Get, "/status", null, null, cancellationToken, url, key).ConfigureAwait(false);
             return Ok(new { ok = true, version = Json.Str(status.Body, "version") });
         }
@@ -438,12 +448,37 @@ public class SeerrController : ControllerBase
                 new { jellyfinUserIds = new[] { id } },
                 cancellationToken).ConfigureAwait(false);
             _seerr.InvalidateUsers();
-            return response.IsSuccess ? Ok(new { ok = true }) : Problem502("Erreur Seerr " + response.StatusCode);
+            if (!response.IsSuccess)
+            {
+                return Problem502(WriteError(response));
+            }
+
+            return await _seerr.FindLinkedUserAsync(Guid.Parse(id), cancellationToken).ConfigureAwait(false) is null
+                ? Problem502("Seerr n'a pas trouvé cet utilisateur dans Jellyfin")
+                : Ok(new { ok = true });
         }
         catch (SeerrUnavailableException ex)
         {
             return Problem502(ex.Message);
         }
+    }
+
+    private const string CsrfMessage = "Seerr refuse les écritures : protection CSRF activée (Seerr > Paramètres > Réseau)";
+
+    // Avec la protection CSRF, Seerr met son API externe en lecture seule et répond « invalid csrf token ».
+    private static bool IsCsrfRejection(SeerrResponse response)
+        => !response.IsSuccess && response.Message.Contains("csrf", StringComparison.OrdinalIgnoreCase);
+
+    private static string WriteError(SeerrResponse response)
+    {
+        if (IsCsrfRejection(response))
+        {
+            return CsrfMessage;
+        }
+
+        return string.IsNullOrWhiteSpace(response.Message)
+            ? "Erreur Seerr " + response.StatusCode
+            : "Erreur Seerr " + response.StatusCode + " : " + response.Message;
     }
 
     private static object Rights(long permissions, bool tv, JsonNode? quota)
