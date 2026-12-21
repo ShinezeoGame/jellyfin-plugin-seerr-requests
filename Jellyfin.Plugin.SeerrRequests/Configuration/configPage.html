@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Seerr Requests</title>
+</head>
+<body>
+    <div id="SeerrRequestsConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button">
+        <style>
+            #SeerrRequestsConfigPage .sr-cfg { font-size: 1.15em; max-width: 60em; }
+            #SeerrRequestsConfigPage .sr-cfg h2 { margin: 1.6em 0 .6em; font-size: 1.4em; }
+            #SeerrRequestsConfigPage .sr-cfg input { font-size: 1.1em; }
+            #SeerrRequestsConfigPage .sr-cfg .sr-buttons { display: flex; gap: 1em; flex-wrap: wrap; }
+            #SeerrRequestsConfigPage .sr-cfg .sr-buttons .emby-button { flex: 1 1 12em; min-height: 3.2em; font-size: 1.05em; margin: 0 !important; position: static !important; }
+            #SeerrRequestsConfigPage .sr-cfg #SeerrTestResult { margin-top: 1em; font-weight: 600; min-height: 1.5em; }
+            #SeerrRequestsConfigPage .sr-cfg .sr-ok { color: var(--jf-palette-primary-main, inherit); }
+            #SeerrRequestsConfigPage .sr-cfg .sr-ko { color: var(--jf-palette-error-main, #e06c5f); }
+            #SeerrRequestsConfigPage .sr-cfg table { width: 100%; border-collapse: collapse; }
+            #SeerrRequestsConfigPage .sr-cfg th, #SeerrRequestsConfigPage .sr-cfg td { text-align: left; padding: .7em .6em; border-bottom: 1px solid var(--jf-palette-divider, rgba(255,255,255,.12)); }
+            #SeerrRequestsConfigPage .sr-cfg th { opacity: .7; font-weight: 600; }
+            #SeerrRequestsConfigPage .sr-cfg td .emby-button { margin: 0; min-height: 2.6em; padding: 0 1.2em; }
+            #SeerrRequestsConfigPage .sr-cfg .sr-dim { opacity: .55; }
+        </style>
+        <div data-role="content">
+            <div class="content-primary sr-cfg">
+                <form id="SeerrRequestsConfigForm">
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="SeerrUrl">Adresse Seerr</label>
+                        <input id="SeerrUrl" name="SeerrUrl" type="text" is="emby-input" placeholder="http://192.168.1.111:5055" autocomplete="off" />
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="SeerrApiKey">Clé API Seerr</label>
+                        <input id="SeerrApiKey" name="SeerrApiKey" type="password" is="emby-input" autocomplete="off" />
+                    </div>
+                    <div class="sr-buttons">
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Enregistrer</span></button>
+                        <button is="emby-button" type="button" id="SeerrTestButton" class="raised block emby-button"><span>Tester</span></button>
+                    </div>
+                    <div id="SeerrTestResult" role="status"></div>
+                </form>
+
+                <h2>Utilisateurs</h2>
+                <table>
+                    <thead>
+                        <tr><th>Jellyfin</th><th>Seerr</th><th>Films</th><th>Séries</th></tr>
+                    </thead>
+                    <tbody id="SeerrUsersBody"></tbody>
+                </table>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = 'fbb1dd69-3a56-4f6e-b603-e84b4f00b6c5';
+                var page = document.querySelector('#SeerrRequestsConfigPage');
+
+                function esc(text) {
+                    var div = document.createElement('div');
+                    div.textContent = text == null ? '' : String(text);
+                    return div.innerHTML;
+                }
+
+                function call(method, path, body) {
+                    var request = { type: method, url: ApiClient.getUrl(path), dataType: 'json' };
+                    if (body) {
+                        request.data = JSON.stringify(body);
+                        request.contentType = 'application/json';
+                    }
+                    return ApiClient.ajax(request);
+                }
+
+                function rights(r) {
+                    if (!r) return '<span class="sr-dim">—</span>';
+                    if (!r.canRequest) return '<span class="sr-dim">Non autorisé</span>';
+                    return r.autoApprove ? 'Validation auto' : 'Avec validation';
+                }
+
+                function loadUsers() {
+                    var body = page.querySelector('#SeerrUsersBody');
+                    call('GET', 'Seerr/Users').then(function (data) {
+                        if (!data.configured) {
+                            body.innerHTML = '';
+                            return;
+                        }
+                        body.innerHTML = data.users.map(function (u) {
+                            var seerr = u.seerrName
+                                ? esc(u.seerrName)
+                                : '<button is="emby-button" type="button" class="raised emby-button" data-import="' + esc(u.jellyfinId) + '"><span>Importer</span></button>';
+                            return '<tr><td>' + esc(u.name) + '</td><td>' + seerr + '</td><td>' + rights(u.movie) + '</td><td>' + rights(u.tv) + '</td></tr>';
+                        }).join('');
+                    }, function () {
+                        body.innerHTML = '<tr><td colspan="4" class="sr-ko">Seerr injoignable</td></tr>';
+                    });
+                }
+
+                page.querySelector('#SeerrUsersBody').addEventListener('click', function (e) {
+                    var button = e.target.closest('[data-import]');
+                    if (!button) return;
+                    button.disabled = true;
+                    call('POST', 'Seerr/Users/' + button.getAttribute('data-import') + '/Import').then(loadUsers, function () {
+                        button.disabled = false;
+                    });
+                });
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector('#SeerrUrl').value = config.SeerrUrl || '';
+                        page.querySelector('#SeerrApiKey').value = config.ApiKey || '';
+                        Dashboard.hideLoadingMsg();
+                        loadUsers();
+                    });
+                });
+
+                page.querySelector('#SeerrTestButton').addEventListener('click', function () {
+                    var result = page.querySelector('#SeerrTestResult');
+                    result.className = '';
+                    result.textContent = '…';
+                    call('POST', 'Seerr/Test', {
+                        url: page.querySelector('#SeerrUrl').value,
+                        apiKey: page.querySelector('#SeerrApiKey').value
+                    }).then(function (r) {
+                        result.className = r.ok ? 'sr-ok' : 'sr-ko';
+                        result.textContent = r.ok ? 'Connecté — Seerr ' + (r.version || '') : r.message;
+                    }, function () {
+                        result.className = 'sr-ko';
+                        result.textContent = 'Erreur';
+                    });
+                });
+
+                page.querySelector('#SeerrRequestsConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.SeerrUrl = page.querySelector('#SeerrUrl').value.trim();
+                        config.ApiKey = page.querySelector('#SeerrApiKey').value.trim();
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                            loadUsers();
+                        });
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

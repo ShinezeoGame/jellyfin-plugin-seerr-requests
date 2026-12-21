@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "fbb1dd69-3a56-4f6e-b603-e84b4f00b6c5",
+    "name": "Seerr Requests",
+    "description": "Rechercher et demander des films et séries sur Seerr (ou Jellyseerr) depuis Jellyfin. Chaque demande est faite au nom du compte Seerr lié à l'utilisateur, avec ses permissions, ses quotas et sa validation automatique.",
+    "overview": "Demandes Seerr depuis Jellyfin",
+    "owner": "ShinezeoGame",
+    "category": "General",
+    "versions": [
+      {
+        "version": "1.1.0.0",
+        "changelog": "L'interface suit le thème actif de Jellyfin (couleurs, arrondis, effet verre d'Abyss).",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/releases/seerr-requests_1.1.0.0.zip",
+        "checksum": "f19b5cb1a88582b5d6464b863377e17e",
+        "timestamp": "2026-12-21T17:00:00Z"
+      }
+    ]
+  }
+]
