@@ -1,13 +1,21 @@
 [
   {
     "guid": "fbb1dd69-3a56-4f6e-b603-e84b4f00b6c5",
-    "name": "Seerr Requests",
+    "name": "Shinflix Requests",
     "description": "Rechercher et demander des films et séries sur Seerr (ou Jellyseerr) depuis Jellyfin. Chaque demande est faite au nom du compte Seerr lié à l'utilisateur, avec ses permissions, ses quotas et sa validation automatique.",
     "overview": "Demandes Seerr depuis Jellyfin",
     "owner": "ShinezeoGame",
     "category": "General",
-    "imageUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/images/seerr-requests.jpg",
+    "imageUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/images/shinflix-requests.jpg",
     "versions": [
+      {
+        "version": "1.2.0.0",
+        "changelog": "Nouveau nom : Shinflix Requests, avec sa vignette.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://raw.githubusercontent.com/ShinezeoGame/jellyfin-plugin-seerr-requests/main/releases/seerr-requests_1.2.0.0.zip",
+        "checksum": "4d1787d44557853b4f51458fcf6d2906",
+        "timestamp": "2026-12-21T18:00:00Z"
+      },
       {
         "version": "1.1.2.0",
         "changelog": "Le bouton Tester vérifie aussi l'envoi vers Seerr et signale un proxy ou un pare-feu qui le bloque.",

@@ -1,4 +1,4 @@
-# Seerr Requests
+# Shinflix Requests
 
 Plugin Jellyfin 12 : un bouton « Demandes » dans l'en-tête pour rechercher, demander et suivre des films et séries
 sur [Seerr](https://github.com/seerr-team/seerr) (ou Jellyseerr).

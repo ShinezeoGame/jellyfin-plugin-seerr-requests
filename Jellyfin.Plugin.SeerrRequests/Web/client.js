@@ -1,4 +1,4 @@
-/* Seerr Requests — bouton « Demandes » et fenêtre de recherche dans le client web Jellyfin. */
+/* Shinflix Requests — bouton « Demandes » et fenêtre de recherche dans le client web Jellyfin. */
 (function () {
     'use strict';
 

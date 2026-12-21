@@ -35,7 +35,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public static Plugin? Instance { get; private set; }
 
     /// <inheritdoc />
-    public override string Name => "Seerr Requests";
+    public override string Name => "Shinflix Requests";
 
     /// <inheritdoc />
     public override Guid Id => PluginId;
@@ -51,7 +51,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             new PluginPageInfo
             {
                 Name = "SeerrRequests",
-                DisplayName = "Seerr Requests",
+                DisplayName = "Shinflix Requests",
                 EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.html"
             }
         };
